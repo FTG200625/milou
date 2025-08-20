@@ -2,8 +2,6 @@ package ap.aut;
 
 import ap.aut.model.*;
 import ap.aut.service.Services;
-import org.hibernate.SessionFactory;
-import org.hibernate.cfg.Configuration;
 
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -61,9 +59,12 @@ public class Main {
 
     static void home(User user){
         System.out.println("Welcome back, " + user.getName() + "!");
+
+        showUnread(user);
+
         while(true){
-            List<EmailRecipient> unread = services.repo().inbox(user, true);
-            System.out.println("Unread Emails: " + unread.size());
+           // List<EmailRecipient> unread = services.repo().inbox(user, true);
+            //System.out.println("Unread Emails: " + unread.size());
             System.out.println("[S]end, [V]iew, [R]eply, [F]orward, [O]ut:");
             String c = sc.nextLine().trim().toUpperCase(Locale.ROOT);
             switch (c){
@@ -95,7 +96,11 @@ public class Main {
         System.out.print("Subject: "); String subject = sc.nextLine();
         System.out.println("Body (end with a single '.' on its own line):");
         String body = readMultilineBody();
+
         Email email = services.send(user, recipients, subject, body);
+        if (email == null) {
+            return;
+        }
         System.out.println("Successfully sent your email.");
         System.out.println("Code: " + email.getCode());
     }
@@ -158,13 +163,15 @@ public class Main {
     static void readByCode(User user){
         System.out.print("Code: ");
         String code = sc.nextLine().trim();
-        Optional<Email> oe = services.repo().findEmailByCode(code);
-        if(!oe.isPresent()){ System.out.println("Not found."); return; }
-        Email e = oe.get();
-        if(!services.canRead(user, e)){
-            System.out.println("You cannot read this email.");
-            return;
+
+        Optional<Email> oe = services.findReadableEmailByCode(user, code);
+
+        if(!oe.isPresent()){
+            System.out.println("Not found."); return;
         }
+
+        Email e = oe.get();
+
         System.out.println("Recipient(s): " + e.getRecipients().stream()
                 .filter(rr -> rr.getFolder()== EmailRecipient.Folder.INBOX)
                 .map(rr -> rr.getUser().getEmail())
@@ -200,4 +207,17 @@ public class Main {
             System.out.println("Code: " + e.getCode());
         }
     }
+    private static void showUnread(User user){
+        List<EmailRecipient> unread = services.repo().inbox(user, true);
+        System.out.println("Unread Emails:");
+        System.out.println(unread.size() + " unread emails:");
+        for(EmailRecipient er : unread){
+            Email e = er.getEmail();
+            System.out.printf("+ %s - %s (%s)%n",
+                    e.getSender().getEmail(),
+                    e.getSubject(),
+                    e.getCode());
+        }
+    }
+
 }
