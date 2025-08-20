@@ -38,28 +38,44 @@ public class Repository {
         return res;
     }
 
-    public Optional<Email> findEmailByCode(String code){
+  /*  public Optional<Email> findEmailByCode(String code){
         Session s = HibernateUtil.getSessionFactory().getCurrentSession();
         Transaction tx = s.getTransaction();
         if(!tx.isActive()) tx.begin();
-        Query<Email> q = s.createQuery("from Email where code = :c", Email.class);
-        q.setParameter("c", code);
-        Optional<Email> res = q.uniqueResultOptional();
+        String hql =
+                "select distinct e " +
+                        "from Email e " +
+                        "join fetch e.sender s " +
+                        "left join fetch e.recipients r " +
+                        "left join fetch r.user ru " +
+                        "where e.code = :c";
+
+        Email e = s.createQuery(hql, Email.class)
+                .setParameter("c", code)
+                .uniqueResult();
         tx.commit();
-        return res;
-    }
+        return Optional.ofNullable(e);
+    }*/
 
     public List<EmailRecipient> inbox(User user, boolean unreadOnly){
         Session s = HibernateUtil.getSessionFactory().getCurrentSession();
         Transaction tx = s.getTransaction();
         if(!tx.isActive()) tx.begin();
-        String hql = "from EmailRecipient er where er.user = :u and er.folder = :f "
-                + (unreadOnly ? "and er.state = 'UNREAD' " : "")
-                + "order by er.email.createdAt desc";
-        Query<EmailRecipient> q = s.createQuery(hql, EmailRecipient.class);
-        q.setParameter("u", user);
-        q.setParameter("f", EmailRecipient.Folder.INBOX);
-        List<EmailRecipient> list = q.list();
+
+        String hql =
+                "select er " +
+                        "from EmailRecipient er " +
+                        "join fetch er.email e " +
+                        "join fetch e.sender s " +
+                        "where er.user = :u and er.folder = :f " +
+                        (unreadOnly ? "and er.state = 'UNREAD' " : "") +
+                        "order by e.createdAt desc";
+
+        List<EmailRecipient> list = s.createQuery(hql, EmailRecipient.class)
+                .setParameter("u", user)
+                .setParameter("f", EmailRecipient.Folder.INBOX)
+                .list();
+
         tx.commit();
         return list;
     }
@@ -68,13 +84,79 @@ public class Repository {
         Session s = HibernateUtil.getSessionFactory().getCurrentSession();
         Transaction tx = s.getTransaction();
         if(!tx.isActive()) tx.begin();
-        String hql = "from EmailRecipient er where er.user = :u and er.folder = :f "
-                + "order by er.email.createdAt desc";
-        Query<EmailRecipient> q = s.createQuery(hql, EmailRecipient.class);
-        q.setParameter("u", user);
-        q.setParameter("f", EmailRecipient.Folder.SENT);
-        List<EmailRecipient> list = q.list();
+
+        String hql =
+                "select distinct er " +
+                        "from EmailRecipient er " +
+                        "join fetch er.email e " +
+                        "join fetch e.sender sdr " +
+                        "left join fetch e.recipients r " +
+                        "left join fetch r.user ru " +
+                        "where er.user = :u and er.folder = :f " +
+                        "order by e.createdAt desc";
+
+        List<EmailRecipient> list = s.createQuery(hql, EmailRecipient.class)
+                .setParameter("u", user)
+                .setParameter("f", EmailRecipient.Folder.SENT)
+                .list();
+
         tx.commit();
         return list;
     }
+
+    public Optional<Email> findEmailByCodeForUser(User user, String code){
+        Session s = HibernateUtil.getSessionFactory().getCurrentSession();
+        Transaction tx = s.getTransaction();
+        if(!tx.isActive()) tx.begin();
+
+        String hql =
+                "select distinct e " +
+                        "from Email e " +
+                        "join fetch e.sender s " +
+                        "left join fetch e.recipients r " +
+                        "left join fetch r.user ru " +
+                        "where e.code = :c " +
+                        "and exists (" +
+                        "   select 1 from EmailRecipient er " +
+                        "   where er.email = e and er.user = :u" +
+                        ")";
+
+        Email e = s.createQuery(hql, Email.class)
+                .setParameter("c", code)
+                .setParameter("u", user)
+                .uniqueResult();
+
+        tx.commit();
+        return Optional.ofNullable(e);
+    }
+
+    public boolean existsEmailCode(String code){
+        Session s = HibernateUtil.getSessionFactory().getCurrentSession();
+        Transaction tx = s.getTransaction();
+        if(!tx.isActive()) tx.begin();
+
+        Long cnt = s.createQuery("select count(e) from Email e where e.code = :c", Long.class)
+                .setParameter("c", code)
+                .uniqueResult();
+
+        tx.commit();
+        return cnt != null && cnt.longValue() > 0L;
+    }
+
+    public boolean userParticipatesInEmail(User user, Email email){
+        Session s = HibernateUtil.getSessionFactory().getCurrentSession();
+        Transaction tx = s.getTransaction();
+        if(!tx.isActive()) tx.begin();
+
+        Long cnt = s.createQuery(
+                        "select count(er) from EmailRecipient er where er.user = :u and er.email = :e",
+                        Long.class)
+                .setParameter("u", user)
+                .setParameter("e", email)
+                .uniqueResult();
+
+        tx.commit();
+        return cnt != null && cnt > 0;
+    }
+
 }
