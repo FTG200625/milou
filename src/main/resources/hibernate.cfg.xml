@@ -4,28 +4,29 @@
         "http://www.hibernate.org/dtd/hibernate-configuration-3.0.dtd">
 <hibernate-configuration>
     <session-factory>
-        <!-- JDBC database connection settings -->
-        <property name="hibernate.connection.driver_class">
-            com.mysql.cj.jdbc.Driver
-        </property>
-        <property name="hibernate.connection.url">
-            jdbc:mysql://mont-blanc.liara.cloud:31907/dreamy_mclaren
-        </property>
-        <property name="hibernate.connection.username">
-            root
-        </property>
-        <property name="hibernate.connection.password">
-            1WInKKEDX0yIpR8pc0bt2iQh
-        </property>
-        <!-- Hibernate settings -->
-        <property name="hibernate.show_sql">true</property>
-        <property name="hibernate.format_sql">true</property>
-        <property name="hibernate.highlight_sql">true</property>
 
-        <!-- Mappings -->
-        <mapping class="ap.aut.domain.model.User"/>
-        <mapping class="ap.aut.domain.model.Email"/>
-        <mapping class="ap.aut.domain.model.EmailRecipient"/>
+        <property name="hibernate.connection.driver_class">com.mysql.cj.jdbc.Driver</property>
+
+        <property name="hibernate.connection.url">
+            <![CDATA[
+        jdbc:mysql://mont-blanc.liara.cloud:31907/dreamy_mclaren?useSSL=true&requireSSL=true&verifyServerCertificate=false&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      ]]>
+        </property>
+
+        <property name="hibernate.connection.username">root</property>
+        <property name="hibernate.connection.password">1WInKKEDX0yIpR8pc0bt2iQh</property>
+
+        <property name="hibernate.dialect">org.hibernate.dialect.MySQL8Dialect</property>
+        <property name="hibernate.hbm2ddl.auto">update</property>
+        <property name="hibernate.show_sql">false</property>
+        <property name="hibernate.format_sql">false</property>
+        <property name="hibernate.highlight_sql">true</property>
+        <property name="hibernate.use_sql_comments">false</property>
+        <property name="hibernate.current_session_context_class">thread</property>
+
+        <mapping class="ap.aut.model.User"/>
+        <mapping class="ap.aut.model.Email"/>
+        <mapping class="ap.aut.model.EmailRecipient"/>
 
     </session-factory>
 </hibernate-configuration>
